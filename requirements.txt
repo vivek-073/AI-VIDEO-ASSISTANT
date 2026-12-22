@@ -3,8 +3,8 @@
 streamlit>=1.38,<2.0
 python-dotenv>=1.0,<2.0
 
-# YouTube and audio processing
-yt-dlp>=2024.8.6
+# YouTube and audio processor
+yt-dlp[default]
 pydub>=0.25.1,<1.0
 openai-whisper>=20240930
 
