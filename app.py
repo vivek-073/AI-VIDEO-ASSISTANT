@@ -1,5 +1,8 @@
 import os
 import streamlit as st
+import platform
+import shutil
+import subprocess
 import time
 from dotenv import load_dotenv
 
@@ -10,6 +13,18 @@ try:
         os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
 except Exception:
     pass
+
+# Install Deno on Streamlit Cloud (Linux)
+if platform.system() == "Linux":
+    deno_bin = os.path.expanduser("~/.deno/bin")
+    os.environ["PATH"] = deno_bin + os.pathsep + os.environ["PATH"]
+
+    if shutil.which("deno") is None:
+        subprocess.run(
+            "curl -fsSL https://deno.land/install.sh | sh",
+            shell=True,
+            check=True,
+        )
 
 from utils.audio_processor import process_input
 from core.transcriber import transcribe_all
