@@ -1,13 +1,21 @@
+import os
 import streamlit as st
 import time
 from dotenv import load_dotenv
+
+load_dotenv()
+
+try:
+    if "GROQ_API_KEY" in st.secrets:
+        os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+except Exception:
+    pass
+
 from utils.audio_processor import process_input
 from core.transcriber import transcribe_all
 from core.summarizer import summarize, generate_title
 from core.extractor import extract_action_items, extract_key_decisions, extract_questions
 from core.rag_engine import build_rag_chain, ask_question
-
-load_dotenv()
 
 # ─── Page Config ────────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -218,13 +226,13 @@ h1, h2, h3, h4, h5, h6 {
     flex-shrink: 0;
 }
 
-.dot-active   { background: var(--accent-glow); box-shadow: 0 0 8px var(--accent-glow); animation: pulse 1.5s infinite; }
-.dot-done     { background: var(--success); }
-.dot-pending  { background: var(--border); }
+.dot-active { background: var(--accent-glow); box-shadow: 0 0 8px var(--accent-glow); animation: pulse 1.5s infinite; }
+.dot-done { background: var(--success); }
+.dot-pending { background: var(--border); }
 
 @keyframes pulse {
     0%, 100% { opacity: 1; }
-    50%       { opacity: 0.4; }
+    50% { opacity: 0.4; }
 }
 
 /* ── Chat ── */
@@ -261,11 +269,11 @@ h1, h2, h3, h4, h5, h6 {
     max-width: 90%;
 }
 
-.user-label  { color: var(--accent-glow); }
-.bot-label   { color: var(--accent-2); }
+.user-label { color: var(--accent-glow); }
+.bot-label { color: var(--accent-2); }
 
 .user-bubble { background: rgba(124,58,237,0.15); border: 1px solid rgba(124,58,237,0.25); align-self: flex-end; }
-.bot-bubble  { background: rgba(6,182,212,0.1);  border: 1px solid rgba(6,182,212,0.2);   align-self: flex-start; }
+.bot-bubble { background: rgba(6,182,212,0.1); border: 1px solid rgba(6,182,212,0.2); align-self: flex-start; }
 
 /* ── Divider ── */
 hr {
@@ -317,9 +325,12 @@ for key, default in {
 # ─── Helpers ────────────────────────────────────────────────────────────────────
 def step_status(steps: dict, key: str) -> str:
     s = steps.get(key, "pending")
-    if s == "active":  return "dot-active"
-    if s == "done":    return "dot-done"
+    if s == "active":
+        return "dot-active"
+    if s == "done":
+        return "dot-done"
     return "dot-pending"
+
 
 def render_step_bar(label: str, key: str, icon: str):
     css = step_status(st.session_state.pipeline_steps, key)
@@ -329,6 +340,7 @@ def render_step_bar(label: str, key: str, icon: str):
         <span>{icon} {label}</span>
     </div>""", unsafe_allow_html=True)
 
+
 # ─── Sidebar ────────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown('<div class="hero-title" style="font-size:1.6rem">🎬 AI<br>Video</div>', unsafe_allow_html=True)
@@ -336,7 +348,10 @@ with st.sidebar:
     st.markdown("---")
 
     st.markdown('<span class="badge badge-purple">Input</span>', unsafe_allow_html=True)
-    source = st.text_input("YouTube URL or File Path", placeholder="https://youtube.com/watch?v=... or /path/to/file.mp4")
+    source = st.text_input(
+        "YouTube URL or File Path",
+        placeholder="https://youtube.com/watch?v=... or /path/to/file.mp4"
+    )
 
     language = st.selectbox("Language", ["english", "hinglish"], index=0)
 
@@ -345,20 +360,23 @@ with st.sidebar:
     if st.session_state.pipeline_done:
         st.markdown("---")
         st.markdown('<span class="badge badge-green">Pipeline Status</span>', unsafe_allow_html=True)
+
         for step, icon, label in [
-            ("audio",      "🔊", "Audio Processing"),
+            ("audio", "🔊", "Audio Processing"),
             ("transcript", "📝", "Transcription"),
-            ("title",      "🏷️", "Title Generation"),
-            ("summary",    "📋", "Summarisation"),
-            ("extract",    "🔍", "Extraction"),
-            ("rag",        "🧠", "RAG Engine"),
+            ("title", "🏷️", "Title Generation"),
+            ("summary", "📋", "Summarisation"),
+            ("extract", "🔍", "Extraction"),
+            ("rag", "🧠", "RAG Engine"),
         ]:
             render_step_bar(label, step, icon)
+
 
 # ─── Main Area ──────────────────────────────────────────────────────────────────
 st.markdown('<div class="hero-title">AI Video Assistant</div>', unsafe_allow_html=True)
 st.markdown('<div class="hero-sub">Transcribe · Summarise · Chat with your meetings</div>', unsafe_allow_html=True)
 st.markdown("---")
+
 
 # ── Run Pipeline ────────────────────────────────────────────────────────────────
 if run_btn:
@@ -384,7 +402,10 @@ if run_btn:
             update_step("audio", "done")
 
             update_step("transcript", "active")
-            transcript = transcribe_all(chunks, language)
+            transcript = transcribe_all(
+                chunks,
+                translate=(language == "english")
+            )
             update_step("transcript", "done")
 
             update_step("title", "active")
@@ -396,9 +417,9 @@ if run_btn:
             update_step("summary", "done")
 
             update_step("extract", "active")
-            action_items  = extract_action_items(transcript)
-            decisions     = extract_key_decisions(transcript)
-            questions     = extract_questions(transcript)
+            action_items = extract_action_items(transcript)
+            decisions = extract_key_decisions(transcript)
+            questions = extract_questions(transcript)
             update_step("extract", "done")
 
             update_step("rag", "active")
@@ -414,6 +435,7 @@ if run_btn:
                 "open_questions": questions,
                 "rag_chain": rag_chain,
             }
+
             st.session_state.pipeline_done = True
             progress_placeholder.success("✅ Analysis complete!")
             time.sleep(0.5)
@@ -421,10 +443,12 @@ if run_btn:
             st.rerun()
 
         except Exception as e:
-            for k in ["audio","transcript","title","summary","extract","rag"]:
+            for k in ["audio", "transcript", "title", "summary", "extract", "rag"]:
                 if st.session_state.pipeline_steps.get(k) == "active":
                     st.session_state.pipeline_steps[k] = "pending"
+
             progress_placeholder.error(f"❌ Error: {e}")
+
 
 # ── Results ──────────────────────────────────────────────────────────────────────
 if st.session_state.result:
@@ -451,7 +475,10 @@ if st.session_state.result:
 
     with col2:
         with st.expander("📝 Full Transcript", expanded=False):
-            st.markdown(f'<div class="transcript-box">{r["transcript"]}</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="transcript-box">{r["transcript"]}</div>',
+                unsafe_allow_html=True
+            )
 
     # Second row: action items | decisions | questions
     c1, c2, c3 = st.columns(3, gap="medium")
@@ -480,11 +507,15 @@ if st.session_state.result:
     st.markdown("---")
 
     # ── RAG Chat ──────────────────────────────────────────────────────────────
-    st.markdown('<div style="font-family:\'Syne\',sans-serif;font-size:1.2rem;font-weight:700;margin-bottom:1rem">💬 Chat with your Meeting</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div style="font-family:\'Syne\',sans-serif;font-size:1.2rem;font-weight:700;margin-bottom:1rem">💬 Chat with your Meeting</div>',
+        unsafe_allow_html=True
+    )
 
     # Chat history display
     if st.session_state.chat_history:
         chat_html = '<div class="chat-container">'
+
         for msg in st.session_state.chat_history:
             if msg["role"] == "user":
                 chat_html += f"""
@@ -498,8 +529,10 @@ if st.session_state.result:
                     <span class="chat-label bot-label">🤖 Assistant</span>
                     <div class="chat-bubble bot-bubble">{msg['content']}</div>
                 </div>"""
+
         chat_html += '</div>'
         st.markdown(chat_html, unsafe_allow_html=True)
+
     else:
         st.markdown("""
         <div class="card" style="text-align:center;padding:2rem">
@@ -509,16 +542,31 @@ if st.session_state.result:
 
     # Chat input
     chat_col1, chat_col2 = st.columns([5, 1], gap="small")
+
     with chat_col1:
-        user_input = st.text_input("Your question", placeholder="What were the main decisions made?", label_visibility="collapsed")
+        user_input = st.text_input(
+            "Your question",
+            placeholder="What were the main decisions made?",
+            label_visibility="collapsed"
+        )
+
     with chat_col2:
         send_btn = st.button("Send →", use_container_width=True)
 
     if send_btn and user_input.strip():
         with st.spinner("Thinking…"):
             answer = ask_question(r["rag_chain"], user_input.strip())
-        st.session_state.chat_history.append({"role": "user",      "content": user_input.strip()})
-        st.session_state.chat_history.append({"role": "assistant", "content": answer})
+
+        st.session_state.chat_history.append({
+            "role": "user",
+            "content": user_input.strip()
+        })
+
+        st.session_state.chat_history.append({
+            "role": "assistant",
+            "content": answer
+        })
+
         st.rerun()
 
     if st.session_state.chat_history:
@@ -543,3 +591,4 @@ else:
             <span class="badge badge-green">RAG Chat</span>
         </div>
     </div>""", unsafe_allow_html=True)
+
